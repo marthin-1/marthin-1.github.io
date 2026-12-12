@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Diary</title>
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Attendance Diary">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --text:#1b1f23; --muted:#6b7280; --green:#16a34a; --red:#dc2626; --blue:#2563eb; --orange:#ea580c; --line:#e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin:0 auto; font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); padding:12px; max-width:720px; }
+  h1 { font-size:20px; margin:4px 0 12px; }
+  .top { display:flex; align-items:center; justify-content:space-between; }
+  .menuwrap { position:relative; }
+  .dots3 { font-size:24px; line-height:1; border:none; background:var(--card); border-radius:8px; padding:6px 12px; margin-bottom:8px; }
+  .menu { display:none; position:absolute; right:0; top:42px; background:var(--card); border-radius:10px; box-shadow:0 4px 16px rgba(0,0,0,.18); z-index:10; min-width:160px; overflow:hidden; }
+  .menu.show { display:block; }
+  .menu button { display:block; width:100%; text-align:left; padding:12px 14px; border:none; background:#fff; font-size:15px; }
+  .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:20; align-items:center; justify-content:center; padding:20px; }
+  .modal.show { display:flex; }
+  .mbox { background:#fff; border-radius:14px; padding:16px; width:100%; max-width:360px; }
+  .mbox h3 { margin:0 0 10px; font-size:17px; }
+  .mbox label { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+  .mbox input { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; font-size:15px; }
+  .mbtn { display:flex; gap:8px; margin-top:14px; }
+  .mbtn button { flex:1; padding:10px; border:none; background:var(--blue); color:#fff; border-radius:8px; font-size:14px; }
+  .mbtn button.c { background:#e5e7eb; color:#1b1f23; }
+  .bar { display:flex; align-items:center; justify-content:space-between; background:var(--card); border-radius:12px; padding:10px; margin-bottom:12px; }
+  .bar button { font-size:20px; border:none; background:var(--bg); border-radius:8px; padding:6px 14px; }
+  .bar b { font-size:17px; }
+  .names { display:flex; gap:8px; margin-bottom:12px; }
+  .names input { flex:1; padding:8px; border:1px solid var(--line); border-radius:8px; font-size:15px; min-width:0; }
+  .sum { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px; }
+  .box { background:var(--card); border-radius:12px; padding:10px; font-size:13px; }
+  .box h3 { margin:0 0 6px; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .box .row { display:flex; justify-content:space-between; margin:2px 0; }
+
+  .cal { background:var(--card); border-radius:12px; padding:8px; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
+  .wh { text-align:center; font-size:12px; font-weight:600; color:var(--muted); padding:4px 0; }
+  .wh.sun, .cell.sun .num { color:var(--red); }
+  .cell { border:1px solid var(--line); border-radius:8px; padding:4px 2px 5px; background:#fff; text-align:center; min-height:50px; }
+  .cell.empty { border:none; background:transparent; }
+  .cell.today { border:2px solid var(--blue); }
+  .cell.sel { background:#dbeafe; border-color:var(--blue); }
+  .cell .num { font-size:14px; font-weight:600; }
+  .dots { display:flex; justify-content:center; gap:3px; margin-top:5px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:#d1d5db; }
+  .dot.P { background:var(--green); }
+  .dot.A { background:var(--red); }
+  .dot.G { background:var(--orange); }
+  .legend { font-size:12px; color:var(--muted); margin-top:8px; display:flex; gap:10px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:4px; }
+
+  .panel { background:var(--card); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .panel .t { font-weight:700; font-size:16px; margin-bottom:8px; }
+  .line { display:flex; align-items:center; gap:6px; margin:8px 0; }
+  .line .n { width:64px; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .line button { flex:1; padding:10px 0; border:1px solid var(--line); background:#fff; border-radius:8px; font-size:12px; min-width:0; }
+  .line button:disabled { background:#f3f4f6; color:#9ca3af; }
+  .line button.on.A { background:var(--red); color:#fff; border-color:var(--red); }
+  .line button.on.P { background:var(--green); color:#fff; border-color:var(--green); }
+  .line button.on.G { background:var(--orange); color:#fff; border-color:var(--orange); }
+  .note { font-size:12px; color:var(--muted); margin-top:6px; }
+  .clr { width:100%; margin-top:10px; padding:10px; border:1px solid var(--red); background:#fff; color:var(--red); border-radius:8px; font-size:14px; }
+
+  h2 { font-size:16px; margin:16px 0 8px; }
+  .list { background:var(--card); border-radius:12px; padding:10px; font-size:14px; }
+  .list div { padding:5px 0; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; }
+  .list div:last-child { border:none; }
+  .tools { display:flex; gap:8px; margin:16px 0 30px; }
+  .tools button { flex:1; padding:10px; border:none; background:var(--blue); color:#fff; border-radius:8px; font-size:14px; }
+  .tools button.s { background:#475569; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Attendance Diary</h1>
+  <div class="menuwrap">
+    <button class="dots3" onclick="toggleMenu(event)" aria-label="Menu">&#8942;</button>
+    <div class="menu" id="menu">
+      <button onclick="openNames()">Change names</button>
+    </div>
+  </div>
+</div>
+
+<div class="bar">
+  <button onclick="shift(-1)">&#9664;</button>
+  <b id="mlabel"></b>
+  <button onclick="shift(1)">&#9654;</button>
+</div>
+
+<div class="modal" id="cmodal">
+  <div class="mbox">
+    <h3 id="cTitle"></h3>
+    <div id="cText" style="font-size:14px;color:#6b7280"></div>
+    <div class="mbtn">
+      <button class="c" onclick="confirmNo()">Cancel</button>
+      <button onclick="confirmYes()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="mbox">
+    <h3>Change names</h3>
+    <label>Name 1</label>
+    <input id="n1" placeholder="Name 1">
+    <label>Name 2</label>
+    <input id="n2" placeholder="Name 2">
+    <div class="mbtn">
+      <button class="c" onclick="closeNames()">Cancel</button>
+      <button onclick="saveNames()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="sum" id="sum"></div>
+
+<div class="cal">
+  <div class="grid" id="wh"></div>
+  <div class="grid" id="grid" style="margin-top:4px"></div>
+  <div class="legend">
+    <span><i style="background:#16a34a"></i>Present</span>
+    <span><i style="background:#dc2626"></i>Absent</span>
+    <span><i style="background:#ea580c"></i>Gas used</span>
+    <span>Dots order: Name 1, Name 2, Gas</span>
+  </div>
+</div>
+
+<div class="panel" id="panel"></div>
+
+<h2>Gas usage list (this month)</h2>
+<div class="list" id="gaslist"></div>
+
+<div class="tools">
+  <button onclick="openBackup()">Take Backup</button>
+  <button class="s" onclick="openRestore()">Restore Backup</button>
+  <input type="file" id="imp" style="display:none" onchange="readBackupFile(event)">
+</div>
+
+<div class="modal" id="bmodal">
+  <div class="mbox">
+    <h3 id="bTitle"></h3>
+    <div id="bHelp" style="font-size:13px;color:#6b7280;margin-bottom:8px"></div>
+    <textarea id="bText" style="width:100%;height:150px;font-size:12px;padding:8px;border:1px solid #e5e7eb;border-radius:8px"></textarea>
+    <div class="mbtn" id="bBtns"></div>
+  </div>
+</div>
+
+<script>
+const KEY = 'att_gas_v2';
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+let db = load();
+let cur = new Date(); cur.setDate(1);
+let sel = new Date().getDate();
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || { names:['Me','Sister'], m:{} }; }
+  catch(e) { return { names:['Me','Sister'], m:{} }; }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e) {} }
+function mk() { return cur.getFullYear() + '-' + String(cur.getMonth()+1).padStart(2,'0'); }
+function getDay(d) { const m = db.m[mk()]; return (m && m[d]) || { a:null, b:null, g:0 }; }
+function dayRef(d) { const m = db.m[mk()] = db.m[mk()] || {}; return m[d] = m[d] || { a:null, b:null, g:0 }; }
+function daysInMonth() { return new Date(cur.getFullYear(), cur.getMonth()+1, 0).getDate(); }
+
+function shift(n) {
+  cur.setMonth(cur.getMonth()+n);
+  const now = new Date();
+  sel = (cur.getFullYear()===now.getFullYear() && cur.getMonth()===now.getMonth()) ? now.getDate() : 1;
+  render();
+}
+function toggleMenu(e) { e.stopPropagation(); menu.classList.toggle('show'); }
+document.addEventListener('click', () => menu.classList.remove('show'));
+function openNames() {
+  menu.classList.remove('show');
+  n1.value = db.names[0]; n2.value = db.names[1];
+  modal.classList.add('show');
+}
+function closeNames() { modal.classList.remove('show'); }
+function saveNames() {
+  db.names = [n1.value.trim() || 'Name 1', n2.value.trim() || 'Name 2'];
+  save(); closeNames(); renderSum(); renderPanel();
+}
+function pick(d) { sel = d; renderCal(); renderPanel(); }
+
+// Once set, a value can never be changed
+let pendingYes = null;
+function askConfirm(title, text, onYes) {
+  cTitle.textContent = title;
+  cText.textContent = text;
+  pendingYes = onYes;
+  cmodal.classList.add('show');
+}
+function confirmNo() { pendingYes = null; cmodal.classList.remove('show'); }
+function confirmYes() {
+  const f = pendingYes;
+  pendingYes = null;
+  cmodal.classList.remove('show');
+  if (f) f();
+}
+
+function setAtt(who, val) {
+  const day = sel;
+  const x = dayRef(day);
+  if (x[who] != null) return;
+  const label = val === 'A' ? 'Absent' : val === 1 ? 'Present' : val + ' Hours';
+  const nm = who === 'a' ? db.names[0] : db.names[1];
+  askConfirm(nm + ' - ' + label, 'Sure? Once saved, it cannot be changed.', () => {
+    const y = dayRef(day);
+    if (y[who] != null) return;
+    y[who] = val; save(); render();
+  });
+}
+function setGas(val) {
+  const day = sel;
+  const x = dayRef(day);
+  if (x.g > 0) return;
+  askConfirm('Gas used ' + val + ' time(s)', 'Sure? Once saved, it cannot be changed.', () => {
+    const y = dayRef(day);
+    if (y.g > 0) return;
+    y.g = val; save(); render();
+  });
+}
+
+function render() {
+  mlabel.textContent = MONTHS[cur.getMonth()] + ' ' + cur.getFullYear();
+  wh.innerHTML = SHORT.map((s,i) => `<div class="wh ${i===0?'sun':''}">${s}</div>`).join('');
+  renderSum(); renderCal(); renderPanel(); renderGas();
+}
+
+function stats(who) {
+  const m = db.m[mk()] || {};
+  let p = 0, a = 0, hrs = 0;
+  Object.values(m).forEach(x => {
+    if (x[who] === 'A') a++;
+    else if (x[who] !== null && x[who] !== undefined) { p++; if (x[who] === 8 || x[who] === 12) hrs += x[who]; }
+  });
+  return { p, a, hrs };
+}
+function gasStats() {
+  const m = db.m[mk()] || {};
+  let days = 0, times = 0;
+  Object.values(m).forEach(x => { if (x.g > 0) { days++; times += x.g; } });
+  return { days, times };
+}
+
+function renderSum() {
+  const s1 = stats('a'), s2 = stats('b'), g = gasStats();
+  sum.innerHTML =
+    `<div class="box"><h3>${esc(db.names[0])}</h3><div class="row"><span>Present</span><b>${s1.p}</b></div><div class="row"><span>Absent</span><b>${s1.a}</b></div><div class="row"><span>Hours</span><b>${s1.hrs}</b></div></div>` +
+    `<div class="box"><h3>${esc(db.names[1])}</h3><div class="row"><span>Present</span><b>${s2.p}</b></div><div class="row"><span>Absent</span><b>${s2.a}</b></div><div class="row"><span>Hours</span><b>${s2.hrs}</b></div></div>` +
+    `<div class="box"><h3>Gas</h3><div class="row"><span>Days</span><b>${g.days}</b></div><div class="row"><span>Total times</span><b>${g.times}</b></div></div>`;
+}
+
+function dot(v) { return v === 'A' ? 'A' : (v !== null && v !== undefined) ? 'P' : ''; }
+
+function renderCal() {
+  const y = cur.getFullYear(), mo = cur.getMonth();
+  const first = new Date(y, mo, 1).getDay();
+  const n = daysInMonth();
+  const now = new Date();
+  const isNow = now.getFullYear() === y && now.getMonth() === mo;
+  let h = '';
+  for (let i = 0; i < first; i++) h += '<div class="cell empty"></div>';
+  for (let d = 1; d <= n; d++) {
+    const x = getDay(d);
+    const dow = new Date(y, mo, d).getDay();
+    const cls = ['cell'];
+    if (dow === 0) cls.push('sun');
+    if (isNow && now.getDate() === d) cls.push('today');
+    if (d === sel) cls.push('sel');
+    h += `<div class="${cls.join(' ')}" onclick="pick(${d})"><div class="num">${d}</div>
+      <div class="dots"><span class="dot ${dot(x.a)}"></span><span class="dot ${dot(x.b)}"></span><span class="dot ${x.g>0?'G':''}"></span></div></div>`;
+  }
+  grid.innerHTML = h;
+}
+
+function renderPanel() {
+  const y = cur.getFullYear(), mo = cur.getMonth();
+  const x = getDay(sel);
+  const dow = new Date(y, mo, sel).getDay();
+  let h = `<div class="t">${DAYS[dow]}, ${sel} ${MONTHS[mo]} ${y}</div>`;
+  h += attLine('a', db.names[0], x.a);
+  h += attLine('b', db.names[1], x.b);
+  const lk = x.g > 0;
+  h += `<div class="line"><div class="n">Gas</div>
+    <button class="${x.g===1?'on G':''}" ${lk?'disabled':''} onclick="setGas(1)">1 time</button>
+    <button class="${x.g===2?'on G':''}" ${lk?'disabled':''} onclick="setGas(2)">2 times</button></div>`;
+  h += `<div class="note">Once a button is saved, it is locked and cannot be changed.</div>`;
+  panel.innerHTML = h;
+}
+function attLine(who, name, v) {
+  const lk = v != null;
+  return `<div class="line"><div class="n">${esc(name)}</div>
+    <button class="${v==='A'?'on A':''}" ${lk?'disabled':''} onclick="setAtt('${who}','A')">Absent</button>
+    <button class="${v===1?'on P':''}" ${lk?'disabled':''} onclick="setAtt('${who}',1)">Present</button>
+    <button class="${v===8?'on P':''}" ${lk?'disabled':''} onclick="setAtt('${who}',8)">8 Hrs</button>
+    <button class="${v===12?'on P':''}" ${lk?'disabled':''} onclick="setAtt('${who}',12)">12 Hrs</button></div>`;
+}
+
+function renderGas() {
+  const m = db.m[mk()] || {};
+  const y = cur.getFullYear(), mo = cur.getMonth();
+  const rows = Object.keys(m).map(Number).sort((a,b)=>a-b).filter(d => m[d].g > 0);
+  gaslist.innerHTML = rows.length
+    ? rows.map(d => `<div><span>${DAYS[new Date(y,mo,d).getDay()]}, ${d} ${MONTHS[mo]}</span><b>${m[d].g} time(s)</b></div>`).join('')
+    : '<div style="color:#6b7280">No gas entry yet</div>';
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function closeB() { bmodal.classList.remove('show'); }
+
+function openBackup() {
+  bTitle.textContent = 'Take Backup';
+  bHelp.textContent = 'Tap Copy and paste this text somewhere safe (WhatsApp Saved messages or Notes). You can also tap Download.';
+  bText.value = JSON.stringify(db);
+  bText.readOnly = true;
+  bBtns.innerHTML = '<button onclick="copyBackup(this)">Copy</button><button onclick="downloadBackup()">Download</button><button class="c" onclick="closeB()">Close</button>';
+  bmodal.classList.add('show');
+}
+function copyBackup(btn) {
+  bText.select();
+  bText.setSelectionRange(0, bText.value.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) {}
+  if (!ok && navigator.clipboard) { navigator.clipboard.writeText(bText.value).then(() => { btn.textContent = 'Copied'; }); return; }
+  btn.textContent = ok ? 'Copied' : 'Select all and copy';
+}
+function downloadBackup() {
+  try {
+    const blob = new Blob([bText.value], { type:'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'attendance-backup.txt';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 500);
+  } catch(e) {}
+}
+
+function openRestore() {
+  bTitle.textContent = 'Restore Backup';
+  bHelp.textContent = 'Paste your backup text here and tap Restore. Or tap Choose file.';
+  bText.value = '';
+  bText.readOnly = false;
+  bBtns.innerHTML = '<button onclick="doRestore()">Restore</button><button onclick="document.getElementById(\'imp\').click()">Choose file</button><button class="c" onclick="closeB()">Close</button>';
+  bmodal.classList.add('show');
+}
+function readBackupFile(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { bText.value = r.result; };
+  r.readAsText(f);
+}
+function doRestore() {
+  try {
+    const d = JSON.parse(bText.value.trim());
+    if (!d || typeof d.m !== 'object' || !Array.isArray(d.names)) throw new Error('bad');
+    db = d; save(); render(); closeB();
+  } catch(x) { bHelp.textContent = 'This is not a valid backup. Paste the full text again.'; }
+}
+
+render();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>
