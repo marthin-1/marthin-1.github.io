@@ -36,7 +36,7 @@
   .bar b { font-size:17px; }
   .names { display:flex; gap:8px; margin-bottom:12px; }
   .names input { flex:1; padding:8px; border:1px solid var(--line); border-radius:8px; font-size:15px; min-width:0; }
-  .sum { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px; }
+  .sum { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px; margin-bottom:12px; }
   .box { background:var(--card); border-radius:12px; padding:10px; font-size:13px; }
   .box h3 { margin:0 0 6px; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .box .row { display:flex; justify-content:space-between; margin:2px 0; }
@@ -77,6 +77,13 @@
   .tools { display:flex; gap:8px; margin:16px 0 30px; }
   .tools button { flex:1; padding:10px; border:none; background:var(--blue); color:#fff; border-radius:8px; font-size:14px; }
   .tools button.s { background:#475569; }
+  .dots { min-height:14px; align-items:center; }
+  .cp { color:var(--green); font-weight:700; font-size:12px; }
+  .ca { color:var(--red); font-weight:700; font-size:12px; }
+  .line button.pend { border-color:var(--green); color:var(--green); font-weight:600; }
+  .mbox { max-height:88vh; overflow:auto; }
+  .mbtn button:disabled { opacity:.4; }
+  .mbtn button.rm { background:#dc2626; }
 </style>
 </head>
 <body>
@@ -85,7 +92,7 @@
   <div class="menuwrap">
     <button class="dots3" onclick="toggleMenu(event)" aria-label="Menu">&#8942;</button>
     <div class="menu" id="menu">
-      <button onclick="openNames()">Change names</button>
+      <button onclick="openNames()">Names (add / change)</button>
     </div>
   </div>
 </div>
@@ -109,11 +116,13 @@
 
 <div class="modal" id="modal">
   <div class="mbox">
-    <h3>Change names</h3>
-    <label>Name 1</label>
-    <input id="n1" placeholder="Name 1">
-    <label>Name 2</label>
-    <input id="n2" placeholder="Name 2">
+    <h3>Names <span id="ncount" style="font-size:13px;color:#6b7280;font-weight:400"></span></h3>
+    <div id="nlist"></div>
+    <div id="nmsg" style="font-size:12px;color:#dc2626;margin-top:6px"></div>
+    <div class="mbtn">
+      <button id="addBtn" onclick="addPerson()">+ Add person</button>
+      <button id="remBtn" class="rm" onclick="removeLast()">Remove last</button>
+    </div>
     <div class="mbtn">
       <button class="c" onclick="closeNames()">Cancel</button>
       <button onclick="saveNames()">Save</button>
@@ -127,10 +136,9 @@
   <div class="grid" id="wh"></div>
   <div class="grid" id="grid" style="margin-top:4px"></div>
   <div class="legend">
-    <span><i style="background:#16a34a"></i>Present</span>
-    <span><i style="background:#dc2626"></i>Absent</span>
+    <span><b style="color:#16a34a">3</b> green number = people present</span>
+    <span><b style="color:#dc2626">1</b> red number = people absent</span>
     <span><i style="background:#ea580c"></i>Gas used</span>
-    <span>Dots order: Name 1, Name 2, Gas</span>
   </div>
 </div>
 
@@ -155,7 +163,7 @@
 </div>
 
 <script>
-const KEY = 'att_gas_v2';
+const KEY = 'att_gas_v3';
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -182,15 +190,47 @@ function shift(n) {
 }
 function toggleMenu(e) { e.stopPropagation(); menu.classList.toggle('show'); }
 document.addEventListener('click', () => menu.classList.remove('show'));
+const MAXP = 10;
+function pkey(i) { return i === 0 ? 'a' : i === 1 ? 'b' : 'p' + i; }
+let tmp = [];
 function openNames() {
   menu.classList.remove('show');
-  n1.value = db.names[0]; n2.value = db.names[1];
+  tmp = db.names.slice();
+  nmsg.textContent = '';
+  drawNames();
   modal.classList.add('show');
+}
+function drawNames() {
+  nlist.innerHTML = tmp.map((n, i) =>
+    `<label>Person ${i+1}</label><input value="${esc(n)}" maxlength="20" oninput="tmp[${i}]=this.value">`).join('');
+  addBtn.disabled = tmp.length >= MAXP;
+  remBtn.style.display = tmp.length > 2 ? '' : 'none';
+  ncount.textContent = '(' + tmp.length + ' of ' + MAXP + ')';
+}
+function addPerson() {
+  if (tmp.length >= MAXP) return;
+  tmp.push('Person ' + (tmp.length + 1));
+  nmsg.textContent = '';
+  drawNames();
+  const inp = nlist.querySelector('input:last-of-type');
+  if (inp) { inp.focus(); inp.select(); }
+}
+function hasData(i) {
+  const k = pkey(i);
+  return Object.values(db.m).some(m => Object.values(m).some(x => x[k] != null));
+}
+function removeLast() {
+  if (tmp.length <= 2) return;
+  const i = tmp.length - 1;
+  if (hasData(i)) { nmsg.textContent = 'Cannot remove: this person already has saved entries.'; return; }
+  tmp.pop();
+  nmsg.textContent = '';
+  drawNames();
 }
 function closeNames() { modal.classList.remove('show'); }
 function saveNames() {
-  db.names = [n1.value.trim() || 'Name 1', n2.value.trim() || 'Name 2'];
-  save(); closeNames(); renderSum(); renderPanel();
+  db.names = tmp.map((n, i) => (n || '').trim() || 'Person ' + (i + 1));
+  save(); closeNames(); render();
 }
 function pick(d) { sel = d; renderCal(); renderPanel(); }
 
@@ -210,15 +250,19 @@ function confirmYes() {
   if (f) f();
 }
 
-function setAtt(who, val) {
+// Step 1: Absent or Present (locks). Step 2: if Present, choose 8 or 12 hours (locks).
+function canSet(v, val) {
+  return (v == null && (val === 'A' || val === 1)) || (v === 1 && (val === 8 || val === 12));
+}
+function setAtt(i, val) {
   const day = sel;
+  const who = pkey(i);
   const x = dayRef(day);
-  if (x[who] != null) return;
+  if (!canSet(x[who], val)) return;
   const label = val === 'A' ? 'Absent' : val === 1 ? 'Present' : val + ' Hours';
-  const nm = who === 'a' ? db.names[0] : db.names[1];
-  askConfirm(nm + ' - ' + label, 'Sure? Once saved, it cannot be changed.', () => {
+  askConfirm(db.names[i] + ' - ' + label, 'Sure? Once saved, it cannot be changed.', () => {
     const y = dayRef(day);
-    if (y[who] != null) return;
+    if (!canSet(y[who], val)) return;
     y[who] = val; save(); render();
   });
 }
@@ -256,11 +300,12 @@ function gasStats() {
 }
 
 function renderSum() {
-  const s1 = stats('a'), s2 = stats('b'), g = gasStats();
-  sum.innerHTML =
-    `<div class="box"><h3>${esc(db.names[0])}</h3><div class="row"><span>Present</span><b>${s1.p}</b></div><div class="row"><span>Absent</span><b>${s1.a}</b></div><div class="row"><span>Hours</span><b>${s1.hrs}</b></div></div>` +
-    `<div class="box"><h3>${esc(db.names[1])}</h3><div class="row"><span>Present</span><b>${s2.p}</b></div><div class="row"><span>Absent</span><b>${s2.a}</b></div><div class="row"><span>Hours</span><b>${s2.hrs}</b></div></div>` +
-    `<div class="box"><h3>Gas</h3><div class="row"><span>Days</span><b>${g.days}</b></div><div class="row"><span>Total times</span><b>${g.times}</b></div></div>`;
+  const g = gasStats();
+  sum.innerHTML = db.names.map((n, i) => {
+    const t = stats(pkey(i));
+    return `<div class="box"><h3>${esc(n)}</h3><div class="row"><span>Present</span><b>${t.p}</b></div><div class="row"><span>Absent</span><b>${t.a}</b></div><div class="row"><span>Hours</span><b>${t.hrs}</b></div></div>`;
+  }).join('') +
+  `<div class="box"><h3>Gas</h3><div class="row"><span>Days</span><b>${g.days}</b></div><div class="row"><span>Total times</span><b>${g.times}</b></div></div>`;
 }
 
 function dot(v) { return v === 'A' ? 'A' : (v !== null && v !== undefined) ? 'P' : ''; }
@@ -280,8 +325,10 @@ function renderCal() {
     if (dow === 0) cls.push('sun');
     if (isNow && now.getDate() === d) cls.push('today');
     if (d === sel) cls.push('sel');
+    let pc = 0, ac = 0;
+    db.names.forEach((_, i) => { const v = x[pkey(i)]; if (v === 'A') ac++; else if (v != null) pc++; });
     h += `<div class="${cls.join(' ')}" onclick="pick(${d})"><div class="num">${d}</div>
-      <div class="dots"><span class="dot ${dot(x.a)}"></span><span class="dot ${dot(x.b)}"></span><span class="dot ${x.g>0?'G':''}"></span></div></div>`;
+      <div class="dots">${pc ? `<span class="cp">${pc}</span>` : ''}${ac ? `<span class="ca">${ac}</span>` : ''}${x.g > 0 ? '<span class="dot G"></span>' : ''}</div></div>`;
   }
   grid.innerHTML = h;
 }
@@ -291,22 +338,23 @@ function renderPanel() {
   const x = getDay(sel);
   const dow = new Date(y, mo, sel).getDay();
   let h = `<div class="t">${DAYS[dow]}, ${sel} ${MONTHS[mo]} ${y}</div>`;
-  h += attLine('a', db.names[0], x.a);
-  h += attLine('b', db.names[1], x.b);
+  db.names.forEach((n, i) => { h += attLine(i, n, x[pkey(i)]); });
   const lk = x.g > 0;
   h += `<div class="line"><div class="n">Gas</div>
     <button class="${x.g===1?'on G':''}" ${lk?'disabled':''} onclick="setGas(1)">1 time</button>
     <button class="${x.g===2?'on G':''}" ${lk?'disabled':''} onclick="setGas(2)">2 times</button></div>`;
-  h += `<div class="note">Once a button is saved, it is locked and cannot be changed.</div>`;
+  h += `<div class="note">Step 1: tap Absent or Present (locks). Step 2: after Present, choose 8 Hrs or 12 Hrs (locks). Green outlined Hrs buttons are waiting for your choice.</div>`;
   panel.innerHTML = h;
 }
-function attLine(who, name, v) {
-  const lk = v != null;
+function attLine(i, name, v) {
+  const canStatus = v == null;
+  const canHours = v === 1;
+  const present = v === 1 || v === 8 || v === 12;
   return `<div class="line"><div class="n">${esc(name)}</div>
-    <button class="${v==='A'?'on A':''}" ${lk?'disabled':''} onclick="setAtt('${who}','A')">Absent</button>
-    <button class="${v===1?'on P':''}" ${lk?'disabled':''} onclick="setAtt('${who}',1)">Present</button>
-    <button class="${v===8?'on P':''}" ${lk?'disabled':''} onclick="setAtt('${who}',8)">8 Hrs</button>
-    <button class="${v===12?'on P':''}" ${lk?'disabled':''} onclick="setAtt('${who}',12)">12 Hrs</button></div>`;
+    <button class="${v==='A'?'on A':''}" ${canStatus?'':'disabled'} onclick="setAtt(${i},'A')">Absent</button>
+    <button class="${present?'on P':''}" ${canStatus?'':'disabled'} onclick="setAtt(${i},1)">Present</button>
+    <button class="${v===8?'on P':''} ${canHours?'pend':''}" ${canHours?'':'disabled'} onclick="setAtt(${i},8)">8 Hrs</button>
+    <button class="${v===12?'on P':''} ${canHours?'pend':''}" ${canHours?'':'disabled'} onclick="setAtt(${i},12)">12 Hrs</button></div>`;
 }
 
 function renderGas() {
